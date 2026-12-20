@@ -2,7 +2,7 @@
 
 set -u
 
-source $(dirname "${BASH_SOURCE[0]}/lib.sh")
+source $(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 mkdir -p "$SIEM_HOME/run" "$SIEM_HOME/data" "$SIEM_HOME/logs"
 
