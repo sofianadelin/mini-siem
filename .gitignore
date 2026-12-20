@@ -1,0 +1,14 @@
+# runtime data
+data/*
+!data/.gitkeep
+run/
+logs/
+*.fifo
+
+# secrets
+.htpasswd
+*.pem
+*.key
+
+# macOS
+.DS_Store
