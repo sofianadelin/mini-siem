@@ -56,7 +56,7 @@ while IFS= read -r line; do
     fi
 
         if ! printf '%s\n' "$line" > "$FIFO"; then
-        reject "could not write to events FIFO"
+            reject "could not write to events FIFO"
         exit 1
     fi
 done
