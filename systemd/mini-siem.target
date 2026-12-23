@@ -1,0 +1,7 @@
+[Unit]
+Description=Mini SIEM services
+Wants=mini-siem-collector.service mini-siem-parser.service mini-siem-detector.service
+
+[Install]
+WantedBy=multi-user.target
+

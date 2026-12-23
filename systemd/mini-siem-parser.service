@@ -1,0 +1,15 @@
+[Unit]
+Description=Mini SIEM event parser
+Requires=mini-siem-collector.service
+After=mini-siem-collector.service
+PartOf=mini-siem.target
+
+[Service]
+Type=simple
+User=xndadelin
+Group=xndadelin
+WorkingDirectory=/Users/xndadelin/OS/mini-siem
+ExecStart=/Users/xndadelin/OS/mini-siem/bin/parser.sh
+Restart=on-failure
+RestartSec=5
+

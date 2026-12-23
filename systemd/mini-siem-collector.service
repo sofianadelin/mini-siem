@@ -1,0 +1,14 @@
+[Unit]
+Description=Mini SIEM TCP collector
+After=network.target
+PartOf=mini-siem.target
+
+[Service]
+Type=simple
+User=xndadelin
+Group=xndadelin
+WorkingDirectory=/Users/xndadelin/OS/mini-siem
+ExecStart=/Users/xndadelin/OS/mini-siem/bin/collector.sh
+Restart=on-failure
+RestartSec=5
+

@@ -2,7 +2,7 @@
 
 set -u
 
-AGENT_ID="vm2"
+AGENT_ID="vm1"
 SIEM_HOST="siem.orb.local"
 SIEM_PORT=5140
 AUTH_LOG="/var/log/auth.log"
