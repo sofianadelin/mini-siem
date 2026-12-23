@@ -22,6 +22,7 @@ fi
 parse_record() {
     local record="$1"
     local agent_id source raw type src_ip user detail epoch
+    local method request_path status apache_re
 
     IFS="|" read -r agent_id source raw <<< "$record"
 
@@ -30,22 +31,47 @@ parse_record() {
         return 0
     fi
 
-    if [[ "$source" != auth ]]; then
-        reject "this version only parses auth logs"
-        return 0
-    fi
+    case "$source" in
+        auth)
+            if [[ "$raw" =~ Failed\ password\ for\ (invalid\ user\ )?([^[:space:]]+)\ from\ ([0-9.]+)\ port ]]; then
+                type="AUTH_FAIL"
+                user="${BASH_REMATCH[2]}"
+                src_ip="${BASH_REMATCH[3]}"
+            elif [[ "$raw" =~ Accepted\ (password|publickey)\ for\ ([^[:space:]]+)\ from\ ([0-9.]+)\ port ]]; then
+                type="AUTH_OK"
+                user="${BASH_REMATCH[2]}"
+                src_ip="${BASH_REMATCH[3]}"
+            else
+                return 0
+            fi
+            ;;
 
-    if [[ "$raw" =~ Failed\ password\ for\ (invalid\ user\ )?([^[:space:]]+)\ from\ ([0-9.]+)\ port ]]; then
-        type="AUTH_FAIL"
-        user="${BASH_REMATCH[2]}"
-        src_ip="${BASH_REMATCH[3]}"
-    elif [[ "$raw" =~ Accepted\ (password|publickey)\ for\ ([^[:space:]]+)\ from\ ([0-9.]+)\ port ]]; then
-        type="AUTH_OK"
-        user="${BASH_REMATCH[2]}"
-        src_ip="${BASH_REMATCH[3]}"
-    else
-        return 0
-    fi
+        apache)
+            apache_re='^([0-9.]+)[[:space:]]+[^[:space:]]+[[:space:]]+[^[:space:]]+[[:space:]]+\[[^]]+\][[:space:]]+"([A-Z]+)[[:space:]]+([^[:space:]]+)[[:space:]]+HTTP/[0-9.]+"[[:space:]]+([0-9]{3})([[:space:]]|$)'
+
+            if [[ "$raw" =~ $apache_re ]]; then
+                src_ip="${BASH_REMATCH[1]}"
+                method="${BASH_REMATCH[2]}"
+                request_path="${BASH_REMATCH[3]}"
+                status="${BASH_REMATCH[4]}"
+                user="-"
+
+                case "$status" in
+                    4??) type="HTTP_4XX" ;;
+                    5??) type="HTTP_5XX" ;;
+                    *)   type="HTTP_REQ" ;;
+                esac
+            else
+                reject "unrecognized Apache access line"
+                return 0
+            fi
+            ;;
+
+        *)
+            reject "unknown log source"
+            return 0
+            ;;
+    esac
 
     detail="${raw//$'\t'/ }"
     epoch="$(date +%s)"
