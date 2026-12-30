@@ -5,6 +5,7 @@ set -o pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/../bin/lib.sh"
 
 ALERTS_FILE="$SIEM_HOME/data/alerts.log"
+STATUS_FILE="$SIEM_HOME/data/alert-status.log"
 
 send_error() {
     printf 'Status: 500 Internal Server Error\r\n'
@@ -34,6 +35,11 @@ html_escape() {
             -e "s/'/\\&#39;/g"
 }
 
+if [[ -e "$STATUS_FILE" && ! -r "$STATUS_FILE" ]]; then
+    send_error "the alert status file is unreadable."
+    exit 1
+fi
+
 printf 'Content-Type: text/html; charset=utf-8\r\n\r\n'
 cat <<'HTML'
 <!doctype html>
@@ -54,7 +60,8 @@ cat <<'HTML'
         <th scope="col">Source IP</th>
         <th scope="col">Agent</th>
         <th scope="col">Status</th>
-        <th scope="col">Details</th>  
+        <th scope="col">Details</th>
+        <th scope="col">Actions</th>
       </tr>
     </thead>
     <tbody>
@@ -65,20 +72,32 @@ while IFS=$'\t' read -r alert_id epoch severity rule src_ip agent status detail;
     [[ -z "$alert_id" ]] && continue
     row_count=$((row_count + 1))
 
-    printf '      <tr>'
-    printf '<td>%s</td>' "$(html_escape "$alert_id")"
-    printf '<td>%s</td>' "$(html_escape "$epoch")"
-    printf '<td>%s</td>' "$(html_escape "$severity")"
-    printf '<td>%s</td>' "$(html_escape "$rule")"
-    printf '<td>%s</td>' "$(html_escape "$src_ip")"
-    printf '<td>%s</td>' "$(html_escape "$agent")"
-    printf '<td>%s</td>' "$(html_escape "$status")"
-    printf '<td>%s</td>' "$(html_escape "$detail")"
-    printf '</tr>\n'
+    if [[ -r "$STATUS_FILE" ]]; then
+        saved_status="$(awk -F '\t' -v id="$alert_id" '$2 == id { status = $3 } END { print status }' "$STATUS_FILE")"
+        [[ -z "$saved_status" ]] || status="$saved_status"
+    fi
+
+    if [[ "$status" == open ]]; then
+        escaped_alert_id="$(html_escape "$alert_id")"
+        actions_html="<form method=\"post\" action=\"/siem/action.cgi\"><input type=\"hidden\" name=\"action\" value=\"ban\"><input type=\"hidden\" name=\"alert_id\" value=\"$escaped_alert_id\"><button type=\"submit\">Request ban (dry run)</button></form><form method=\"post\" action=\"/siem/action.cgi\"><input type=\"hidden\" name=\"action\" value=\"false_positive\"><input type=\"hidden\" name=\"alert_id\" value=\"$escaped_alert_id\"><button type=\"submit\">False positive</button></form>"
+    else
+        actions_html='&mdash;'
+    fi
+
+    printf '      <tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>\n' \
+        "$(html_escape "$alert_id")" \
+        "$(html_escape "$epoch")" \
+        "$(html_escape "$severity")" \
+        "$(html_escape "$rule")" \
+        "$(html_escape "$src_ip")" \
+        "$(html_escape "$agent")" \
+        "$(html_escape "$status")" \
+        "$(html_escape "$detail")" \
+        "$actions_html"
 done <<< "$recent_alerts"
 
 if (( row_count == 0 )); then
-    printf '      <tr><td colspan="8">no alerts.</td></tr>\n'
+    printf '      <tr><td colspan="9">no alerts.</td></tr>\n'
 fi
 
 cat <<'HTML'
